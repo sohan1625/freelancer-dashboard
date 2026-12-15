@@ -1,13 +1,16 @@
+import { useGmailSender } from "@/lib/gmail";
+import { useTheme } from "@/hooks/useTheme";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Mail, Repeat, Send, Square, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, CalendarClock, Mail, Plus, Send, Square, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 
+import { InvoiceTabs } from "@/components/InvoiceTabs";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { apiDelete, apiGet, apiPatch, apiPost, ApiError } from "@/lib/api";
 import { getClients, type Client } from "@/lib/clients";
-import { ds, tk } from "@/lib/ds";
+import { tk } from "@/lib/ds";
 
 type Frequency = "WEEKLY" | "MONTHLY" | "YEARLY";
 type StartMode = "NOW" | "LATER";
@@ -97,10 +100,13 @@ function everyLabel(frequency: Frequency) {
 }
 
 export default function RecurringInvoicesPage() {
-  const ui = tk(true);
+  const sender = useGmailSender();
+  const ui = tk(useTheme().theme === "dark");
   const [clients, setClients] = useState<Client[]>([]);
   const [schedules, setSchedules] = useState<RecurringInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editingTimeId, setEditingTimeId] = useState<number | null>(null);
   const [editingTime, setEditingTime] = useState(DEFAULT_TIME);
@@ -131,12 +137,44 @@ export default function RecurringInvoicesPage() {
     void loadData();
   }, []);
 
+  // Discard reads started before a create, edit, stop or delete.
+  useEffect(() => {
+    if (loading) return;
+    let disposed = false;
+    let pending = false;
+    async function refresh() {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const latest = await apiGet<RecurringInvoice[]>("/api/recurring-invoices");
+        if (!disposed) {
+          setSchedules(latest);
+          setRefreshFailed(false);
+        }
+      } catch {
+        if (!disposed) setRefreshFailed(true);
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loading, schedules]);
+
   function update<K extends keyof ScheduleForm>(key: K, value: ScheduleForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
   async function createSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!sender) return;
     if (!selectedClient) {
       toast.error("Choose who should receive the invoice.");
       return;
@@ -166,6 +204,7 @@ export default function RecurringInvoicesPage() {
         scheduledTime: `${scheduledTime}:00`,
       });
       setSchedules((current) => [created, ...current]);
+      setShowForm(false);
       setForm(emptyForm());
       toast.success(
         sendNow
@@ -229,37 +268,33 @@ export default function RecurringInvoicesPage() {
   const segment = (active: boolean) =>
     `flex-1 rounded-[8px] px-3 py-2 text-[13px] font-medium transition-colors ${
       active
-        ? "bg-[#ff5300] text-white"
-        : "bg-[#151418] text-[#a1a1aa] hover:text-white border border-[rgba(255,255,255,0.08)]"
+        ? "bg-[var(--hot)] text-white"
+        : "bg-[var(--panel)] text-[var(--sub)] hover:bg-[var(--hover)] border border-[var(--line)]"
     }`;
 
   const activeSchedules = schedules.filter((schedule) => schedule.active);
   const stoppedSchedules = schedules.filter((schedule) => !schedule.active);
 
   return (
-    <DashboardLayout title="Recurring invoices" subtitle="Email a client the same invoice on repeat">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-6 flex items-start gap-3">
-          <div className="rounded-xl bg-[#ff5300]/15 p-3 text-[#ff7b3d]">
-            <Repeat size={22} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className={`${ds.font["2xl"]} ${ds.weight.semibold} ${ui.primary}`}>Recurring invoices</h1>
-            <p className={`${ds.font.md} ${ui.muted}`}>
-              Pick a client, an amount and how often. We create the invoice and email it to them with the PDF attached, automatically.
-            </p>
-          </div>
-        </div>
-
+    <DashboardLayout title="Invoices" subtitle="Each schedule creates a new invoice on the scheduled date" headerActions={
+      <button disabled={creating} aria-expanded={showForm} onClick={() => setShowForm(!showForm)}>
+        {!showForm && <Plus size={16} />}{showForm ? "Close form" : "New schedule"}
+      </button>
+    }>
+      <InvoiceTabs />
+      {sender === null && <p className="fos-card mb-4">Schedules still create invoices. <Link className="fos-link" to="/settings?tab=email">Connect Gmail</Link> to email them automatically.</p>}
+      {refreshFailed && <p role="status" className="mb-4 text-[var(--hot)]">Schedules may be out of date. Retrying automatically…</p>}
+      <div>
+        {showForm && (<>
         {!loading && clientsWithEmail.length === 0 ? (
           <div className={`${ui.card} mb-6 flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center`}>
-            <UserPlus className="h-5 w-5 shrink-0 text-[#ff7b3d]" />
+            <UserPlus className="h-5 w-5 shrink-0 text-[var(--hot)]" />
             <p className={`flex-1 text-sm ${ui.secondary}`}>
               {clients.length === 0
                 ? "Add a client first. Recurring invoices are emailed to a client's address."
                 : "None of your clients has an email address yet. Add one so the invoice has somewhere to go."}
             </p>
-            <Link to="/clients" className="rounded-[8px] bg-[#ff5300] px-4 py-2 text-sm font-semibold text-white hover:brightness-105">
+            <Link to="/clients" className="rounded-[8px] bg-[var(--hot)] px-4 py-2 text-sm font-semibold text-white hover:brightness-105">
               Go to clients
             </Link>
           </div>
@@ -377,29 +412,29 @@ export default function RecurringInvoicesPage() {
 
             {summary && (
               <div className="flex gap-3 rounded-[10px] border border-[rgba(255,83,0,0.25)] bg-[rgba(255,83,0,0.08)] p-3.5">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#ff7b3d]" />
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hot)]" />
                 <p className={`text-sm ${ui.secondary}`}>{summary}</p>
               </div>
             )}
 
-            <Button type="submit" disabled={creating || !selectedClient || !(amountValue > 0)} className={`${ui.btnPrimary} w-full sm:w-auto`}>
+            <Button type="submit" disabled={!sender || creating || !selectedClient || !(amountValue > 0)} className={`${ui.btnPrimary} w-full sm:w-auto`}>
               <Send className="mr-2 h-4 w-4" />
               {creating ? "Setting up..." : form.startMode === "NOW" ? "Start & send first invoice" : "Schedule recurring invoice"}
             </Button>
           </form>
         )}
 
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className={`text-base font-semibold ${ui.primary}`}>Sending automatically</h2>
-          <Link to="/invoices" className="text-sm text-[#ff7b3d] hover:text-[#ffa071]">
-            See sent invoices
-          </Link>
+        </>)}
+
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Active schedules {!loading && <span className="fos-sub ml-1">{activeSchedules.length}</span>}</h2>
+          <span className="fos-sub">India Standard Time (IST)</span>
         </div>
 
         {loading ? (
           <p className={`text-sm ${ui.muted}`}>Loading...</p>
         ) : activeSchedules.length === 0 ? (
-          <div className={`${ui.card} p-5 text-sm ${ui.muted}`}>Nothing is set up to send yet.</div>
+          <div className={`${ui.card} p-5 text-sm ${ui.muted}`}>No active schedules. <button className="fos-link" onClick={() => setShowForm(true)}>Create a schedule</button></div>
         ) : (
           <ul className="space-y-3">
             {activeSchedules.map((schedule) => {
@@ -409,7 +444,7 @@ export default function RecurringInvoicesPage() {
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <p className={`text-sm font-semibold ${ui.primary}`}>
-                        {formatAmount(schedule.amount)} to {schedule.client?.name ?? "Client"}, {everyLabel(schedule.frequency)}
+                        {schedule.client?.name ?? "Client"}
                       </p>
                       <p className={`mt-0.5 text-xs ${ui.muted}`}>
                         {schedule.description || "Recurring invoice"}
@@ -422,8 +457,8 @@ export default function RecurringInvoicesPage() {
                         </p>
                       )}
                       <p className={`mt-2 flex items-center gap-1.5 text-xs ${ui.secondary}`}>
-                        <CalendarClock className="h-3.5 w-3.5 text-[#ff7b3d]" />
-                        Next email: {displayDate(schedule.nextRunDate)} at {displayTime(schedule.scheduledTime)} IST
+                        <CalendarClock className="h-3.5 w-3.5 text-[var(--hot)]" />
+                        Next run: {displayDate(schedule.nextRunDate)} at {displayTime(schedule.scheduledTime)} IST
                         {editingTimeId !== schedule.id && (
                           <button
                             type="button"
@@ -431,7 +466,7 @@ export default function RecurringInvoicesPage() {
                               setEditingTimeId(schedule.id);
                               setEditingTime((schedule.scheduledTime || DEFAULT_TIME).slice(0, 5));
                             }}
-                            className="ml-1 text-[#ff7b3d] hover:text-[#ffa071]"
+                            className="ml-1 fos-link hover:underline"
                           >
                             Change time
                           </button>
@@ -454,6 +489,10 @@ export default function RecurringInvoicesPage() {
                           </Button>
                         </div>
                       )}
+                    </div>
+                    <div className="mr-5 text-right">
+                      <strong className="text-base tabular-nums">{formatAmount(schedule.amount)}</strong>
+                      <p className="fos-sub">{everyLabel(schedule.frequency)}</p>
                     </div>
                     <div className="flex gap-2">
                       <Button type="button" variant="outline" size="sm" onClick={() => void stopSchedule(schedule)}>

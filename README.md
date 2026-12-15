@@ -4,7 +4,7 @@ React and TypeScript frontend for FreelancerOS, built with Vite.
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 22.12+ (tested with 26.12.1)
 - npm
 
 ## Run locally

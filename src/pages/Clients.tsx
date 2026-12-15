@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -117,7 +119,7 @@ function Avatar({ initials, color, size = 40 }: { initials: string; color: strin
 
 function MetricCard({ label, value, sub, accent, dark }: { label: string; value: string; sub?: string; accent?: string; dark: boolean }) {
   return (
-    <div style={{ background: dark ? "#111111" : "#f8f8f8", border: `1px solid ${dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.07)"}`, borderRadius: 12, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ background: "var(--panel)", border: `1px solid ${dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.07)"}`, borderRadius: 12, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
       <span style={{ fontSize: 12, color: dark ? "#555" : "#999", textTransform: "uppercase", letterSpacing: "0.07em", fontWeight: 500 }}>{label}</span>
       <span style={{ fontSize: 26, fontWeight: 600, color: accent ?? (dark ? "#e8e8e8" : "#111"), lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{value}</span>
       {sub && <span style={{ fontSize: 12, color: dark ? "#444" : "#bbb" }}>{sub}</span>}
@@ -127,16 +129,16 @@ function MetricCard({ label, value, sub, accent, dark }: { label: string; value:
 
 function FilterTab({ label, count, active, onClick, dark }: { label: string; count: number; active: boolean; onClick: () => void; dark: boolean }) {
   return (
-    <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: active ? "1px solid rgba(93,202,165,0.4)" : `1px solid ${dark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)"}`, background: active ? "rgba(93,202,165,0.1)" : dark ? "transparent" : "#fafafa", color: active ? "#5DCAA5" : dark ? "#666" : "#888", fontSize: 13, fontWeight: 500, cursor: "pointer", transition: "all 0.15s" }}>
+    <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: active ? "1px solid var(--hot)" : `1px solid ${dark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)"}`, background: active ? "var(--tint)" : dark ? "transparent" : "#fafafa", color: active ? "var(--hot)" : "var(--sub)", fontSize: 13, fontWeight: 500, cursor: "pointer", transition: "all 0.15s" }}>
       {label}
-      <span style={{ fontSize: 11, padding: "1px 6px", borderRadius: 999, background: active ? "rgba(93,202,165,0.2)" : dark ? "#222" : "#eee", color: active ? "#5DCAA5" : dark ? "#555" : "#aaa" }}>{count}</span>
+      <span style={{ fontSize: 11, padding: "1px 6px", borderRadius: 999, background: active ? "rgba(93,202,165,0.2)" : dark ? "#222" : "#eee", color: active ? "var(--hot)" : dark ? "#555" : "#aaa" }}>{count}</span>
     </button>
   );
 }
 
 function ClientCard({ client, dark, onClick, onDelete }: { client: Client; dark: boolean; onClick: () => void; onDelete: () => void }) {
   const border = dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.07)";
-  const cardBg = dark ? "#111111" : "#ffffff";
+  const cardBg = "var(--panel)";
   const textPrimary = dark ? "#e0e0e0" : "#111";
   const textMuted = dark ? "#555" : "#aaa";
 
@@ -146,7 +148,7 @@ function ClientCard({ client, dark, onClick, onDelete }: { client: Client; dark:
     <div
       onClick={onClick}
       style={{ background: cardBg, border: `1px solid ${border}`, borderRadius: 12, padding: "20px", cursor: "pointer", transition: "all 0.15s", display: "flex", flexDirection: "column", gap: 16 }}
-      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.15)"; (e.currentTarget as HTMLElement).style.background = dark ? "#141414" : "#fafafa"; }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.15)"; (e.currentTarget as HTMLElement).style.background = "var(--hover)"; }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = border; (e.currentTarget as HTMLElement).style.background = cardBg; }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
@@ -214,7 +216,14 @@ export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const showCreate = params.get("new") === "1";
+  function setShowCreate(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set("new", "1");
+    else next.delete("new");
+    setParams(next, {replace: true});
+  }
 
   const [form, setForm] = useState<NewClientForm>({ name: "", email: "", phone: "" });
   const [filter, setFilter] = useState<"all" | ClientStatus>("all");
@@ -298,11 +307,11 @@ export default function ClientsPage() {
   const border = dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.07)";
   const textPrimary = dark ? "#ffffff" : "#111";
   const textMuted = dark ? "#a1a1aa" : "#71717a";
-  const cardBg = dark ? "#111111" : "#f8f8f8";
+  const cardBg = "var(--panel)";
   const rowHover = dark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.02)";
 
   const iconBtnStyle = (active: boolean) => ({
-    width: 32, height: 32, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", border: active ? "1px solid rgba(93,202,165,0.4)" : `1px solid ${border}`, background: active ? "rgba(93,202,165,0.1)" : "transparent", color: active ? "#5DCAA5" : textMuted, fontSize: 14, transition: "all 0.15s",
+    width: 32, height: 32, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", border: active ? "1px solid var(--hot)" : `1px solid ${border}`, background: active ? "var(--tint)" : "transparent", color: active ? "var(--hot)" : textMuted, fontSize: 14, transition: "all 0.15s",
   });
 
   async function handleCreateClient() {
@@ -374,24 +383,22 @@ export default function ClientsPage() {
         </button>
       }
     >
-      {showCreate && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "grid", placeItems: "center", padding: 16 }}>
-          <div style={{ width: "100%", maxWidth: 480, background: dark ? "#121212" : "#fff", border: `1px solid ${border}`, borderRadius: 12, padding: 18 }}>
-            <h3 style={{ margin: 0, fontSize: 18, color: textPrimary }}>Add Client</h3>
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent className="fos-form w-[94vw] max-h-[92dvh] overflow-auto rounded-xl" aria-describedby={undefined}>
+            <DialogTitle>Add Client</DialogTitle>
             <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-              <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Name" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} />
-              <input value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} placeholder="Email" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} />
-              <input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Phone" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} />
+              <label>Client name<input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Name" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} /></label>
+              <label>Email<input value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} placeholder="Email" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} /></label>
+              <label>Phone<input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Phone" style={{ background: dark ? "#0f0f0f" : "#fff", border: `1px solid ${border}`, color: textPrimary, borderRadius: 8, padding: "10px 12px", fontSize: 14 }} /></label>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
               <button onClick={() => setShowCreate(false)} style={{ border: `1px solid ${border}`, background: "transparent", color: textPrimary, borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>Cancel</button>
-              <button onClick={() => void handleCreateClient()} disabled={creating} style={{ border: "none", background: "#5DCAA5", color: "#000", borderRadius: 8, padding: "8px 12px", fontSize: 13, fontWeight: 600, cursor: creating ? "not-allowed" : "pointer", opacity: creating ? 0.7 : 1 }}>{creating ? "Adding..." : "Add Client"}</button>
+              <button className="fos-cta" onClick={() => void handleCreateClient()} disabled={creating} style={{ border: "none", background: "#5DCAA5", color: "#000", borderRadius: 8, padding: "8px 12px", fontSize: 13, fontWeight: 600, cursor: creating ? "not-allowed" : "pointer", opacity: creating ? 0.7 : 1 }}>{creating ? "Adding..." : "Add Client"}</button>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,145px),1fr))", gap: 12, marginBottom: 20 }}>
         <MetricCard dark={dark} label="Total Clients" value={String(clients.length)} sub={`${counts.active} active`} accent="#5DCAA5" />
         <MetricCard dark={dark} label="Total Billed" value={fmt(totalBilled)} sub="all time" />
         <MetricCard dark={dark} label="Outstanding" value={fmt(totalOutstanding)} sub="across all clients" accent={totalOutstanding > 0 ? "#F0C060" : undefined} />
@@ -422,7 +429,7 @@ export default function ClientsPage() {
       ) : filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: "64px 0", color: textMuted, fontSize: 13 }}>No clients match your filters.</div>
       ) : view === "grid" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14, alignContent: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%,300px), 1fr))", gap: 14, alignContent: "start" }}>
           {filtered.map((c) => (
             <ClientCard
               key={c.id}

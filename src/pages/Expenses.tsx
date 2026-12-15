@@ -1,3 +1,4 @@
+import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Receipt, Trash2, Search, FileText } from "lucide-react";
@@ -98,7 +99,7 @@ function validateForm(form: ExpenseForm): Partial<ExpenseForm> {
 
 export default function Expenses() {
     // Enable dark mode tokens
-    const dark = true;
+    const dark = useTheme().theme === "dark";
     const ui = tk(dark);
 
     const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -124,7 +125,7 @@ export default function Expenses() {
                 apiGet<Project[]>("/api/projects"),
             ]);
             // Mocking status if backend doesn't provide it yet
-            const enrichedExp = exp.map(e => ({ ...e, status: e.status || "paid" }));
+            const enrichedExp = exp.map(e => ({ ...e, name: e.name || "Expense", category: e.category || "Other", status: e.status || "paid" }));
             setExpenses(enrichedExp as Expense[]);
             setProjects(proj);
         } catch (err) {
@@ -212,7 +213,7 @@ export default function Expenses() {
         <DashboardLayout title="Expenses">
 
             {/* Header */}
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex flex-wrap gap-3 justify-between items-center mb-6">
                 <div>
                     <h1 className={`${ds.font["2xl"]} ${ds.weight.semibold} ${ui.primary} tracking-tight`}>Expenses</h1>
                     <p className={`${ds.font.sm} ${ui.muted} mt-1`}>Track and categorize your spending</p>
@@ -298,7 +299,7 @@ export default function Expenses() {
                     </div>
 
                     {/* ── Filter & Search ── */}
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-wrap gap-3 justify-between items-center">
                         <h3 className={`${ds.font.md} ${ds.weight.medium} ${ui.primary}`}>Recent Transactions</h3>
                         <div className="relative">
                             <Search className={`w-4 h-4 ${ui.muted} absolute left-3 top-1/2 transform -translate-y-1/2`} />

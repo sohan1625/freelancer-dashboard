@@ -1,3 +1,4 @@
+import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useMemo, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { TrendingUp, Users, FileText, IndianRupee } from "lucide-react";
@@ -77,7 +78,7 @@ function fmtINR(n: number) {
 }
 
 export default function AnalyticsDashboard() {
-  const ui = tk(true);
+  const ui = tk(useTheme().theme === "dark");
   const [timeRange, setTimeRange] = useState("6M");
   const [loading, setLoading] = useState(true);
   const [invoices, setInvoices] = useState<ApiInvoice[]>([]);

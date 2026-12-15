@@ -15,7 +15,7 @@ export default function CreateInvoicePage() {
         setItems([...items, { description: "", qty: 1, price: 0 }]);
     };
 
-    const updateItem = (index: number, field: string, value: any) => {
+    const updateItem = (index: number, field: string, value: number | string) => {
         const updated = [...items];
         updated[index] = { ...updated[index], [field]: value };
         setItems(updated);

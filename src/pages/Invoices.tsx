@@ -1,8 +1,15 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { downloadInvoicePdf } from "@/lib/invoicePdf";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Link, useSearchParams } from "react-router-dom";
+import { useGmailSender } from "@/lib/gmail";
+import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MoreHorizontal, CheckCircle, Download, Trash2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import { InvoiceTabs } from "@/components/InvoiceTabs";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { ds, tk, pill } from "@/lib/ds";
@@ -47,7 +54,7 @@ function fmt(n: number) {
 }
 
 function StatusBadge({ status }: { status: InvoiceStatus }) {
-  const dark = true;
+  const dark = useTheme().theme === "dark";
   const p = pill(status, dark);
   return (
     <span
@@ -64,13 +71,20 @@ function initialsFromName(name: string) {
 }
 
 export default function InvoicesPage() {
-  const ui = tk(true);
+  const sender = useGmailSender();
+  const ui = tk(useTheme().theme === "dark");
   const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [filter, setFilter] = useState<"all" | InvoiceStatus>("all");
   const [search, setSearch] = useState("");
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const showCreate = params.get("new") === "1";
+  function setShowCreate(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set("new", "1");
+    else next.delete("new");
+    setParams(next, {replace: true});
+  }
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<NewInvoiceForm>({
@@ -122,8 +136,7 @@ export default function InvoicesPage() {
       toast.success("Invoice updated to Paid");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update invoice.");
-    } finally {
-      setActiveMenu(null);
+
     }
   };
 
@@ -134,8 +147,7 @@ export default function InvoicesPage() {
       toast.success("Invoice deleted");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to delete invoice.");
-    } finally {
-      setActiveMenu(null);
+
     }
   };
 
@@ -153,6 +165,10 @@ export default function InvoicesPage() {
       return;
     }
 
+    if (form.dueDate < form.issueDate) {
+      toast.error("The due date must be on or after the issue date.");
+      return;
+    }
     setCreating(true);
     try {
       const created = await apiPost<{ id: number; amount: number; status: string; issueDate: string; dueDate: string }>(
@@ -196,83 +212,79 @@ export default function InvoicesPage() {
   });
 
   return (
-    <DashboardLayout title="Invoices">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className={`${ds.font["2xl"]} ${ds.weight.semibold} ${ui.primary}`}>Invoices</h1>
-          <p className={`${ds.font.sm} ${ui.muted}`}>Manage your billing and collections</p>
-        </div>
-        <Button className={ui.btnPrimary} onClick={() => setShowCreate(true)}>
-          <Plus className="w-4 h-4 mr-2" /> New Invoice
-        </Button>
-      </div>
+    <DashboardLayout title="Invoices" subtitle="Track payments for one-time and recurring invoices" headerActions={
+        <button onClick={()=>setShowCreate(true)}><Plus size={16}/> New Invoice</button>
+    }>
+      <InvoiceTabs />
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent className="fos-form w-[94vw] max-h-[92dvh] overflow-auto rounded-xl" aria-describedby={undefined}>
+            <DialogTitle>Create Invoice</DialogTitle>
 
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111] border border-[rgba(255,255,255,0.12)] rounded-xl p-5 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Create Invoice</h2>
-
+            {!loading && !clients.length && <Link className="fos-link" to="/clients?new=1">Add your first client to get started →</Link>}
             <div className="space-y-3">
-              <select
+              <label>Client<select
                 value={form.clientId}
                 onChange={(e) => setForm((prev) => ({ ...prev, clientId: e.target.value }))}
-                className={ui.input}
+                className={ui.input + " w-full min-w-0"}
               >
                 <option value="">Select client</option>
                 {clients.map((c) => (
                   <option key={c.id} value={String(c.id)}>{c.name}</option>
                 ))}
-              </select>
+              </select></label>
 
-              <input
+              <label>Amount (₹)<input
                 type="number"
                 placeholder="Amount"
                 value={form.amount}
                 onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
-                className={ui.input}
-              />
+                className={ui.input + " w-full min-w-0"}
+              /></label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <input
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label>Issue date<input
                   type="date"
                   value={form.issueDate}
                   onChange={(e) => setForm((prev) => ({ ...prev, issueDate: e.target.value }))}
-                  className={ui.input}
-                />
-                <input
+                  className={ui.input + " w-full min-w-0"}
+                /></label>
+                <label>Due date<input
                   type="date"
-                  value={form.dueDate}
+                  min={form.issueDate} value={form.dueDate}
                   onChange={(e) => setForm((prev) => ({ ...prev, dueDate: e.target.value }))}
-                  className={ui.input}
-                />
+                  className={ui.input + " w-full min-w-0"}
+                /></label>
               </div>
 
-              <input
+              <label>Description<input
                 placeholder="Description"
                 value={form.description}
                 onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                className={ui.input}
-              />
+                className={ui.input + " w-full min-w-0"}
+              /></label>
             </div>
 
+            <p className="fos-sub">{sender === undefined ? "Checking email connection…" :
+              !sender ? <>Save without sending. <Link className="fos-link" to="/settings?tab=email">Connect Gmail</Link> to email invoices.</> :
+              form.clientId && !clients.find(c=>String(c.id)===form.clientId)?.email?.trim() ?
+              "No client email. This invoice will only be saved." : "A PDF will be emailed from " + sender + "."}</p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button onClick={() => void handleCreateInvoice()} disabled={creating} className={ui.btnPrimary}>
-                {creating ? "Creating..." : "Create Invoice"}
+              <Button onClick={() => void handleCreateInvoice()} disabled={creating || !clients.length || sender === undefined} className="fos-cta">
+                {creating ? "Creating..." : sender && clients.find(c=>String(c.id)===form.clientId)?.email?.trim() ? "Create and send" : "Create invoice"}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       <div className={`${ui.card} overflow-visible`}>
-        <div className="p-4 border-b border-[rgba(255,255,255,0.06)] flex justify-between items-center">
+        <div className="fos-filter p-4">
           <div className="flex gap-2">
             {["all", "paid", "pending", "overdue"].map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f as InvoiceStatus | "all")}
-                className={`px-3 py-1 text-xs rounded-md transition-colors ${filter === f ? "bg-[#222] text-white" : ui.muted + " hover:text-white"}`}
+                className={`px-3 py-1 text-xs rounded-md transition-colors ${filter === f ? "bg-[#222] text-white" : ui.muted + " hover:text-foreground"}`}
               >
                 {f.charAt(0).toUpperCase() + f.slice(1)}
               </button>
@@ -289,7 +301,7 @@ export default function InvoicesPage() {
           </div>
         </div>
 
-        <table className="w-full text-left border-collapse">
+        <table className="fos-table w-full text-left border-collapse">
           <thead>
             <tr className={`text-[11px] uppercase tracking-wider ${ui.muted} border-b ${ui.divider}`}>
               <th className="p-4 font-medium">Invoice</th>
@@ -318,38 +330,27 @@ export default function InvoicesPage() {
                   exit={{ opacity: 0 }}
                   className={`border-b ${ui.divider} last:border-0 hover:bg-[rgba(255,255,255,0.02)] relative`}
                 >
-                  <td className="p-4 font-mono text-xs text-white">{inv.number}</td>
-                  <td className="p-4 text-sm text-gray-300">{inv.client}</td>
-                  <td className="p-4 text-sm font-semibold text-right text-white">{fmt(inv.amount)}</td>
-                  <td className="p-4 text-center"><StatusBadge status={inv.status} /></td>
-                  <td className="p-4 text-right relative">
-                    <button
-                      onClick={() => setActiveMenu(activeMenu === inv.id ? null : inv.id)}
-                      className="p-1 hover:bg-[#222] rounded-md transition-colors text-gray-500 hover:text-white"
-                    >
-                      <MoreHorizontal size={18} />
-                    </button>
-
-                    {activeMenu === inv.id && (
-                      <div className="absolute right-4 top-12 z-[100] w-44 bg-[#0f0f0f] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-2xl p-1 text-left">
-                        <button
-                          onClick={() => void handleMarkAsPaid(inv.id)}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-300 hover:bg-[#1a1a1a] hover:text-[#5DCAA5] rounded-md"
-                        >
-                          <CheckCircle size={14} /> Mark as Paid
-                        </button>
-                        <button className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-300 hover:bg-[#1a1a1a] hover:text-white rounded-md">
-                          <Download size={14} /> Download PDF
-                        </button>
-                        <div className="h-px bg-[rgba(255,255,255,0.06)] my-1" />
-                        <button
-                          onClick={() => void handleDelete(inv.id)}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[#F05252] hover:bg-[rgba(240,82,82,0.1)] rounded-md"
-                        >
-                          <Trash2 size={14} /> Delete Invoice
-                        </button>
-                      </div>
-                    )}
+                  <td data-label="Invoice" className="p-4 font-mono text-xs text-white">{inv.number}</td>
+                  <td data-label="Client" className="p-4 text-sm text-gray-300">{inv.client}</td>
+                  <td data-label="Amount" className="p-4 text-sm font-semibold text-right text-white">{fmt(inv.amount)}</td>
+                  <td data-label="Status" className="p-4 text-center"><StatusBadge status={inv.status} /></td>
+                  <td data-label="Actions" className="p-4 text-right relative">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger aria-label={"Actions for "+inv.number} className="inline-grid place-items-center h-9 w-9 rounded-lg hover:bg-muted">
+                        <MoreHorizontal size={18}/>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {inv.status!=="paid" && <DropdownMenuItem onSelect={()=>void handleMarkAsPaid(inv.id)}>
+                          <CheckCircle size={16} className="mr-2"/> Mark as paid
+                        </DropdownMenuItem>}
+                        <DropdownMenuItem onSelect={()=>void downloadInvoicePdf(Number(inv.id))}>
+                          <Download size={16} className="mr-2"/> Download PDF
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="text-red-500" onSelect={()=>{
+                          if(window.confirm("Permanently delete "+inv.number+"?")) void handleDelete(inv.id);
+                        }}><Trash2 size={16} className="mr-2"/> Delete invoice</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                   </motion.tr>
                 ))}

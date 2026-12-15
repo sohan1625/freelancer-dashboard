@@ -1,3 +1,7 @@
+import { useSearchParams } from "react-router-dom";
+import { GmailSettings } from "@/components/GmailSettings";
+import { Mail } from "lucide-react";
+import { signOut, clearSession } from "@/lib/session";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { User, Briefcase, CreditCard, Save, LogOut, Lock, Eye, EyeOff, CheckCircle, Trash2, AlertTriangle } from "lucide-react";
@@ -50,7 +54,9 @@ export default function Settings() {
   const { theme } = useTheme();
   const dark = theme === "dark";
   const ui = tk(dark);
-  const [activeTab, setActiveTab] = useState<"profile" | "business" | "billing">("profile");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab");
+  const activeTab = tab === "email" || tab === "billing" || tab === "business" ? tab : "profile";
 
   const [profile, setProfile] = useState<Profile>({ name: "", email: "" });
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -67,20 +73,32 @@ export default function Settings() {
   const [deletingAccount, setDeletingAccount] = useState(false);
 
   const [business, setBusiness] = useState({
-    legalName: "Sohan Digital Labs",
-    taxId: "GSTIN-29ABCDE1234F1Z5",
-    address: "Mysuru, Karnataka",
-    currency: "INR (₹)",
+    legalName: "", taxId: "", address: "",
   });
+
+  const [businessReady, setBusinessReady] = useState(false);
+  async function saveBusiness() {
+    try {
+      setBusiness(await apiPatch<typeof business>("/api/settings/business", business));
+      toast.success("Business details saved.");
+    } catch {
+      toast.error("Could not save business details.");
+    }
+  }
 
   const TAB_LABELS = {
     profile: "Profile",
     business: "Business Details",
+    email: "Email Integration",
     billing: "Billing & Plan"
   };
 
   useEffect(() => {
     void loadProfile();
+    void apiGet<typeof business>("/api/settings/business").then(data => {
+      setBusiness(data);
+      setBusinessReady(true);
+    }).catch(() => toast.error("Could not load business details."));
   }, []);
 
   async function loadProfile() {
@@ -89,7 +107,7 @@ export default function Settings() {
       const data = await apiGet<Profile>("/api/settings/profile");
       setProfile(data);
     } catch (err) {
-      setProfile({ name: "Sohan", email: "sohans1625@gmail.com" });
+      setProfile({ name: "", email: "" });
       toast.error(err instanceof ApiError ? err.message : "Failed to load profile from server.");
     } finally {
       setLoadingProfile(false);
@@ -102,6 +120,7 @@ export default function Settings() {
     try {
       const updated = await apiPatch<Profile>("/api/settings/profile", { name: profile.name.trim() });
       setProfile(updated);
+      localStorage.setItem("userDisplayName", updated.name);
       setProfileSaved(true);
       toast.success("Profile updated.");
       setTimeout(() => setProfileSaved(false), 2500);
@@ -116,7 +135,7 @@ export default function Settings() {
     const errors: Record<string, string> = {};
     if (!oldPassword) errors.old = "Current password is required.";
     if (!newPassword) errors.new = "New password is required.";
-    else if (newPassword.length < 6) errors.new = "Must be at least 6 characters.";
+    else if (newPassword.length < 8) errors.new = "Must be at least 8 characters.";
     if (!confirmPassword) errors.confirm = "Please confirm your new password.";
     else if (newPassword !== confirmPassword) errors.confirm = "Passwords do not match.";
     setPasswordErrors(errors);
@@ -128,7 +147,8 @@ export default function Settings() {
     setSavingPassword(true);
     try {
       await apiPatch("/api/settings/password", { oldPassword, newPassword });
-      toast.success("Password changed successfully.");
+      clearSession();
+      window.location.replace("/login");
       setOldPassword(""); setNewPassword(""); setConfirmPassword(""); setPasswordErrors({});
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to change password.");
@@ -137,11 +157,7 @@ export default function Settings() {
     }
   }
 
-  function handleSignOut() {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    window.location.href = "/login";
-  }
+  const handleSignOut = signOut;
 
   async function handleDeleteAccount() {
     if (deleteConfirm.trim().toUpperCase() !== "DELETE") {
@@ -152,7 +168,7 @@ export default function Settings() {
     setDeletingAccount(true);
     try {
       await apiDelete("/api/settings/account");
-      localStorage.clear();
+      clearSession();
       toast.success("Account deleted.");
       window.location.href = "/login";
     } catch (err) {
@@ -163,30 +179,25 @@ export default function Settings() {
   }
 
   return (
-      <DashboardLayout title="Settings">
-        <div className="mb-8 max-w-6xl">
-          <h1 className={`${ds.font["2xl"]} ${ds.weight.semibold} ${ui.primary} tracking-tight`}>Settings</h1>
-          <p className={`${ds.font.sm} ${ui.muted} mt-1`}>Manage your account, security, and business configuration.</p>
-        </div>
-
-        {/* Increased the gap and added a max-width to the entire layout container */}
+      <DashboardLayout title="Settings" subtitle="Account, security and business preferences">
         <div className="flex flex-col md:flex-row gap-10 max-w-6xl">
 
           {/* Left Sidebar: Vertical Tabs */}
-          <aside className="w-full md:w-64 shrink-0">
+          <aside className="w-full md:w-48 shrink-0">
             <nav className="flex flex-col space-y-1">
               {(Object.keys(TAB_LABELS) as Array<keyof typeof TAB_LABELS>).map((tab) => (
                   <button
                       key={tab}
-                      onClick={() => setActiveTab(tab)}
+                      onClick={() => setParams({tab}, {replace:true})}
                       className={`flex items-center gap-3 px-4 py-2.5 ${ds.radius.md} ${ds.font.sm} ${ds.weight.medium} transition-colors ${
                           activeTab === tab
-                              ? dark ? "bg-[#222] text-white" : "bg-[rgba(0,0,0,0.08)] text-[#09090b]"
+                              ? "bg-[var(--tint)] text-[var(--hot)]"
                               : dark ? `${ui.secondary} hover:bg-[#141414] hover:text-white` : `${ui.secondary} hover:bg-[rgba(0,0,0,0.04)] hover:text-[#09090b]`
                       }`}
                   >
                     {tab === "profile" && <User className="w-4 h-4" />}
                     {tab === "business" && <Briefcase className="w-4 h-4" />}
+                    {tab === "email" && <Mail className="w-4 h-4" />}
                     {tab === "billing" && <CreditCard className="w-4 h-4" />}
                     {TAB_LABELS[tab]}
                   </button>
@@ -202,6 +213,7 @@ export default function Settings() {
           <div className="flex-1 max-w-4xl space-y-6">
 
             {/* TAB 1: PROFILE & SECURITY */}
+            {activeTab === "email" && <GmailSettings/>}
             {activeTab === "profile" && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                   <div className={`${ui.card} p-8 mb-6`}>
@@ -247,7 +259,7 @@ export default function Settings() {
                       </div>
                       <div className="space-y-2">
                         <Label className={ui.secondary}>New Password</Label>
-                        <PasswordInput dark={dark} id="new-pwd" value={newPassword} onChange={(v) => { setNewPassword(v); setPasswordErrors(p => ({...p, new: ""})); }} placeholder="Min. 6 characters" />
+                        <PasswordInput dark={dark} id="new-pwd" value={newPassword} onChange={(v) => { setNewPassword(v); setPasswordErrors(p => ({...p, new: ""})); }} placeholder="Min. 8 characters" />
                         {passwordErrors.new && <p className={`${ds.font.xs} text-[#F05252]`}>{passwordErrors.new}</p>}
                       </div>
                       <div className="space-y-2">
@@ -270,7 +282,7 @@ export default function Settings() {
                       </div>
                       <div>
                         <h3 className={`${ds.font.md} ${ds.weight.semibold} ${ui.primary}`}>Danger Zone</h3>
-                        <p className={`${ds.font.sm} ${ui.muted}`}>Permanently delete your account from the database.</p>
+                        <p className={`${ds.font.sm} ${ui.muted}`}>Deleting the last account in a workspace also permanently deletes its clients, projects, expenses and invoices.</p>
                       </div>
                     </div>
 
@@ -325,7 +337,7 @@ export default function Settings() {
                       <textarea className={`${ui.input} w-full min-h-[100px] resize-none`} value={business.address} onChange={(e) => setBusiness({...business, address: e.target.value})} />
                     </div>
                     <div className="flex justify-end pt-4">
-                      <Button className={ui.btnPrimary}><Save className="w-4 h-4 mr-2" /> Save Business Details</Button>
+                      <Button className={ui.btnPrimary} disabled={!businessReady} onClick={saveBusiness}><Save className="w-4 h-4 mr-2" /> Save Business Details</Button>
                     </div>
                   </div>
                 </motion.div>
@@ -343,13 +355,6 @@ export default function Settings() {
                       <span className={`px-4 py-1.5 ${ds.radius.full} ${ds.font.xs} ${ds.weight.medium} border`} style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: '#a1a1aa', borderColor: 'rgba(255,255,255,0.08)' }}>
                             Free
                         </span>
-                    </div>
-                    <div className="p-5 rounded-lg border border-[rgba(93,202,165,0.2)] bg-[rgba(93,202,165,0.05)] flex items-center justify-between">
-                      <div>
-                        <h3 className={`${ds.font.md} ${ds.weight.semibold} text-[#5DCAA5]`}>Upgrade to Pro</h3>
-                        <p className={`${ds.font.sm} ${ui.muted} mt-1`}>Unlock advanced analytics and AI insights.</p>
-                      </div>
-                      <Button className="bg-[#5DCAA5] hover:bg-[#4eb391] text-black border-none px-6">Upgrade Now</Button>
                     </div>
                   </div>
                 </motion.div>

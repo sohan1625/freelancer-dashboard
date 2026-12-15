@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+import { API_BASE, clearSession, getAccessToken, refresh } from "./session";
 const REQUEST_TIMEOUT_MS = 10000;
 
 // ─── Error Class ─────────────────────────────────────────────
@@ -25,22 +25,6 @@ function parseErrorMessage(text: string): string {
     }
 }
 
-function getAccessToken() {
-    return localStorage.getItem("accessToken");
-}
-
-function getRefreshToken() {
-    return localStorage.getItem("refreshToken");
-}
-
-function setAccessToken(token: string) {
-    localStorage.setItem("accessToken", token);
-}
-
-function clearAuth() {
-    localStorage.clear();
-}
-
 function redirectToLogin() {
     if (window.location.pathname !== "/login") {
         window.location.href = "/login";
@@ -57,7 +41,7 @@ async function request<T>(
 ): Promise<T> {
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), endpoint.startsWith("/api/settings/gmail") ? 35000 : REQUEST_TIMEOUT_MS);
 
     const token = getAccessToken(); // ✅ SINGLE SOURCE
 
@@ -82,31 +66,19 @@ async function request<T>(
 
     // Handle token expiry/invalid token responses.
     if (res.status === 401 || res.status === 403) {
-        if (retry && getRefreshToken()) {
+        if (retry) {
             try {
-                const refreshRes = await fetch(API_BASE + "/api/auth/refresh", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        refreshToken: getRefreshToken(),
-                    }),
-                });
-
-                if (!refreshRes.ok) throw new Error();
-
-                const data = await refreshRes.json();
-                setAccessToken(data.accessToken);
-
+                await refresh();
                 return request<T>(endpoint, method, body, false);
 
             } catch {
-                clearAuth();
+                clearSession();
                 redirectToLogin();
                 throw new ApiError("Session expired", 401);
             }
         }
 
-        clearAuth();
+        clearSession();
         redirectToLogin();
         throw new ApiError("Session expired", res.status);
     }

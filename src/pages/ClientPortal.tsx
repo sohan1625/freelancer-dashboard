@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { FileText, CheckCircle, Clock, AlertCircle } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+import { API_BASE } from "@/lib/session";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -92,7 +92,7 @@ export default function ClientPortal() {
         <div className="min-h-screen bg-gray-50">
             {/* Header */}
             <div className="bg-white border-b">
-                <div className="max-w-3xl mx-auto px-4 py-6">
+                <div className="max-w-4xl mx-auto px-4 py-6">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white font-semibold text-sm">
                             {data.clientName.charAt(0).toUpperCase()}
@@ -105,25 +105,25 @@ export default function ClientPortal() {
                 </div>
             </div>
 
-            <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+            <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
                 {/* Summary cards */}
                 <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-white rounded-xl border p-4">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
                         <p className="text-xs text-gray-500 mb-1">Amount Due</p>
-                        <p className="text-2xl font-bold text-red-600">
+                        <p className="text-2xl font-semibold tracking-tight text-red-600">
                             ₹{totalDue.toLocaleString("en-IN")}
                         </p>
                     </div>
-                    <div className="bg-white rounded-xl border p-4">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
                         <p className="text-xs text-gray-500 mb-1">Total Paid</p>
-                        <p className="text-2xl font-bold text-green-600">
+                        <p className="text-2xl font-semibold tracking-tight text-green-600">
                             ₹{totalPaid.toLocaleString("en-IN")}
                         </p>
                     </div>
                 </div>
 
                 {/* Invoices */}
-                <div className="bg-white rounded-xl border">
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200">
                     <div className="flex items-center gap-2 px-5 py-4 border-b">
                         <FileText className="h-4 w-4 text-gray-400" />
                         <h2 className="font-semibold text-gray-800">Invoices</h2>

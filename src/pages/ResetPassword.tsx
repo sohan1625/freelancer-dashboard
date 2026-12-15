@@ -4,7 +4,7 @@ import { Zap, ArrowRight, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { validateEmail, validatePassword } from "@/lib/validation";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+import { API_BASE } from "@/lib/session";
 
 export default function ResetPassword() {
     const navigate = useNavigate();

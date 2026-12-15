@@ -1,28 +1,29 @@
+import { getAccessToken } from "@/lib/session";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import React from "react";
 
-import Index from "./pages/Index.tsx";
-import InvoicesPage from "@/pages/Invoices";
-import RecurringInvoicesPage from "@/pages/RecurringInvoices";
-import Clients from "./pages/Clients.tsx";
-import ClientDetail from "./pages/ClientDetail.tsx";
-import Projects from "./pages/Projects.tsx";
-import Expenses from "./pages/Expenses.tsx";
-import Reports from "./pages/Reports.tsx";
-import Settings from "./pages/Settings.tsx";
-import NotFound from "./pages/NotFound.tsx";
-import Login from "./pages/Login.tsx";
-import Register from "./pages/Register.tsx";
-import ForgotPassword from "./pages/ForgotPassword.tsx";
-import ResetPassword from "./pages/ResetPassword.tsx";
-import ClientPortal from "./pages/ClientPortal.tsx";
+const Index = React.lazy(() => import("./pages/Index.tsx"));
+const InvoicesPage = React.lazy(() => import("@/pages/Invoices"));
+const RecurringInvoicesPage = React.lazy(() => import("@/pages/RecurringInvoices"));
+const Clients = React.lazy(() => import("./pages/Clients.tsx"));
+const ClientDetail = React.lazy(() => import("./pages/ClientDetail.tsx"));
+const Projects = React.lazy(() => import("./pages/Projects.tsx"));
+const Expenses = React.lazy(() => import("./pages/Expenses.tsx"));
+const Reports = React.lazy(() => import("./pages/Reports.tsx"));
+const Settings = React.lazy(() => import("./pages/Settings.tsx"));
+const NotFound = React.lazy(() => import("./pages/NotFound.tsx"));
+const Login = React.lazy(() => import("./pages/Login.tsx"));
+const Register = React.lazy(() => import("./pages/Register.tsx"));
+const ForgotPassword = React.lazy(() => import("./pages/ForgotPassword.tsx"));
+const ResetPassword = React.lazy(() => import("./pages/ResetPassword.tsx"));
+const ClientPortal = React.lazy(() => import("./pages/ClientPortal.tsx"));
 
 const queryClient = new QueryClient();
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-    const token = localStorage.getItem("accessToken");
+    const token = getAccessToken();
     if (!token) return <Navigate to="/login" replace />;
     return <>{children}</>;
 }
@@ -33,12 +34,13 @@ export default function App() {
             <BrowserRouter>
                 <Toaster richColors position="top-right" closeButton />
 
+                <React.Suspense fallback={<div role="status" className="grid min-h-screen place-items-center text-sm">Loading workspace…</div>}>
                 <Routes>
                     {/* PUBLIC */}
                     <Route
                         path="/login"
                         element={
-                            localStorage.getItem("accessToken")
+                            getAccessToken()
                                 ? <Navigate to="/" replace />
                                 : <Login />
                         }
@@ -46,7 +48,7 @@ export default function App() {
                     <Route
                         path="/register"
                         element={
-                            localStorage.getItem("accessToken")
+                            getAccessToken()
                                 ? <Navigate to="/" replace />
                                 : <Register />
                         }
@@ -69,6 +71,7 @@ export default function App() {
                     {/* 404 */}
                     <Route path="*" element={<NotFound />} />
                 </Routes>
+                </React.Suspense>
             </BrowserRouter>
         </QueryClientProvider>
     );

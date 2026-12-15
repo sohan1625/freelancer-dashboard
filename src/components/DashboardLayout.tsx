@@ -1,65 +1,73 @@
-import React from "react";
-import { AppSidebar } from "@/components/AppSidebar";
+import { useEffect, useState, type ReactNode } from "react";
+import { PanelLeft, Menu, Moon, Sun, Search, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AppSidebar } from "./AppSidebar";
 import { useTheme } from "@/hooks/useTheme";
-import { Moon, Sun } from "lucide-react";
-import { tk } from "@/lib/ds";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog";
+import "./workspace.css";
 
-interface Props {
-    title: string;
-    subtitle?: string;
-    children: React.ReactNode;
-    headerActions?: React.ReactNode;
-}
+const destinations = [
+    ["Dashboard","/"],["Clients","/clients"],["Projects","/projects"],["Invoices","/invoices"],
+    ["Recurring invoices","/recurring-invoices"],["Expenses","/expenses"],["Analytics","/reports"],["Settings","/settings"],
+    ["Email integration","/settings?tab=email"],["Add client","/clients?new=1"],["Create project","/projects?new=1"],["Create invoice","/invoices?new=1"],
+];
 
-export function DashboardLayout({ title, subtitle, children, headerActions }: Props) {
-    const { theme, toggle } = useTheme();
-    const dark = theme === "dark";
-    const t = tk(dark);
-
-    return (
-        <div className={`flex h-screen overflow-hidden transition-colors duration-200
-            ${dark ? "bg-[#17110d] text-white" : "bg-[#f3ede6] text-[#1f1208]"}`}>
-
-            <AppSidebar theme={theme}/>
-
-            <div className="flex-1 flex flex-col overflow-hidden">
-
-                {/* HEADER */}
-                <header className={`h-[72px] flex-shrink-0 flex items-center justify-between px-6 border-b transition-colors
-                ${dark ? "border-[rgba(255,255,255,0.05)] bg-[#1a1310]" : "border-[rgba(255,255,255,0.55)] bg-[rgba(250,245,238,0.82)] backdrop-blur-xl"}`}>
-                    <div>
-                        <h1 className={`text-[15px] font-semibold tracking-tight ${t.primary}`}>{title}</h1>
-                        {subtitle && <p className={`text-[12px] mt-0.5 ${t.muted}`}>{subtitle}</p>}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        {/* THEME TOGGLE */}
-                        <button
-                            onClick={toggle}
-                            className={`w-[38px] h-[22px] rounded-full relative flex items-center px-[3px] transition-colors duration-300
-                ${dark ? "bg-[rgba(255,255,255,0.1)]" : "bg-[rgba(0,0,0,0.12)]"}`}
-                            aria-label="Toggle theme">
-                            <div className={`w-[16px] h-[16px] rounded-full flex items-center justify-center transition-transform duration-300
-                ${dark ? "translate-x-0 bg-white" : "translate-x-[16px] bg-white"}`}>
-                                {dark
-                                    ? <Moon size={9} className="text-black"/>
-                                    : <Sun size={9} className="text-black"/>}
-                            </div>
-                        </button>
-
-                        {headerActions}
-                    </div>
-                </header>
-
-                {/* CONTENT */}
-                <main className={`flex-1 overflow-auto transition-colors duration-200
-                ${dark ? "bg-[#17110d]" : "bg-[#f3ede6]"}`}>
-                    <div className="p-6 h-full">
-                        {children}
-                    </div>
-                </main>
-
+function Jump() {
+    const [open,setOpen] = useState(false);
+    const [query,setQuery] = useState("");
+    useEffect(() => {
+        function shortcut(event: KeyboardEvent) {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.repeat) {
+                if (!open && document.querySelector('[role="dialog"]')) return;
+                event.preventDefault();
+                setQuery("");
+                setOpen(!open);
+            }
+        }
+        window.addEventListener("keydown", shortcut);
+        return () => window.removeEventListener("keydown", shortcut);
+    }, [open]);
+    const results = destinations.filter(([label])=>label.toLowerCase().includes(query.trim().toLowerCase()));
+    return <Dialog open={open} onOpenChange={v=>{setOpen(v);setQuery("");}}>
+        <DialogTrigger className="fos-tool fos-search" aria-label="Find a page or action" title="Find a page or action"><Search size={15}/><span>Search</span><kbd>{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+"}K</kbd></DialogTrigger>
+        <DialogContent className="w-[92vw] rounded-xl">
+            <DialogTitle>Find a page or action</DialogTitle>
+            <input className="border rounded-lg p-3 bg-background" placeholder="Search pages and actions" aria-label="Search pages and actions"
+                value={query} onChange={e=>setQuery(e.target.value)}/>
+            <div className="overflow-auto max-h-[45vh]">
+                {results.map(([label,to])=><Link className="flex justify-between rounded-lg p-3 hover:bg-muted focus:bg-muted" key={to} to={to} onClick={()=>setOpen(false)}>{label}<ArrowRight size={17}/></Link>)}
+                {!results.length && <p className="p-2">No matches. Try “invoice” or “client”.</p>}
             </div>
+        </DialogContent>
+    </Dialog>;
+}
+interface Props { title:string; subtitle?:string; children:ReactNode; headerActions?:ReactNode }
+export function DashboardLayout({title,subtitle,children,headerActions}:Props) {
+    const {theme,toggle} = useTheme();
+    const [open,setOpen] = useState(false);
+    const [hidden,setHidden] = useState(() => localStorage.getItem("hideNav") === "true");
+    return <div className={hidden ? "fos-shell hide-nav" : "fos-shell"}>
+        <div className="fos-rail"><AppSidebar/></div>
+        <div className="fos-body">
+            <header className="fos-header">
+                <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger className="fos-tool fos-menu" aria-label="Open navigation"><Menu size={21}/></SheetTrigger>
+                    <SheetContent side="left" className="p-0 w-[280px]" aria-describedby={undefined}>
+                        <SheetTitle className="sr-only">Navigation</SheetTitle>
+                        <AppSidebar close={()=>setOpen(false)}/>
+                    </SheetContent>
+                </Sheet>
+                <button className="fos-tool fos-collapse" aria-label="Toggle sidebar" aria-expanded={!hidden}
+                    onClick={() => { localStorage.setItem("hideNav", String(!hidden)); setHidden(!hidden); }}>
+                    <PanelLeft size={17}/>
+                </button>
+                <div className="fos-title"><h1>{title}</h1>{subtitle && <small>{subtitle}</small>}</div>
+                <Jump/>
+                <button className="fos-tool" aria-label="Toggle theme" title="Toggle theme" onClick={toggle}>{theme==="dark"?<Sun size={18}/>:<Moon size={18}/>}</button>
+                {headerActions && <div className="fos-actions">{headerActions}</div>}
+            </header>
+            <main><div className="fos-content">{children}</div></main>
         </div>
-    );
+    </div>;
 }

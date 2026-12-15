@@ -1,3 +1,4 @@
+import { downloadInvoicePdf } from "@/lib/invoicePdf";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -15,9 +16,9 @@ import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
 } from "@/components/ui/table";
-import { apiGet, ApiError } from "@/lib/api";
+import { apiGet, apiPost, ApiError } from "@/lib/api";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -98,49 +99,42 @@ export default function ClientDetail() {
     const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
     useEffect(() => {
+        async function loadAll(clientId: string) {
+            setLoading(true);
+            try {
+                const [clientData, invoiceData, projectData] = await Promise.all([
+                    apiGet<Client>(`/api/clients/${clientId}`),
+                    apiGet<Invoice[]>(`/api/clients/${clientId}/invoices`),
+                    apiGet<Project[]>(`/api/clients/${clientId}/projects`),
+                ]);
+                setClient(clientData);
+                setInvoices(invoiceData);
+                setProjects(projectData);
+            } catch (err) {
+                const message = err instanceof ApiError ? err.message : "Failed to load client.";
+                toast.error(message);
+                navigate("/clients");
+            } finally {
+                setLoading(false);
+            }
+        }
         if (id) void loadAll(id);
-    }, [id]);
+    }, [id, navigate]);
 
-    async function loadAll(clientId: string) {
-        setLoading(true);
+    async function replaceLink() {
+        if (!window.confirm("Invalidate the previous portal link and create a new link for 30 days?")) return;
         try {
-            const [clientData, invoiceData, projectData] = await Promise.all([
-                apiGet<Client>(`/api/clients/${clientId}`),
-                apiGet<Invoice[]>(`/api/clients/${clientId}/invoices`),
-                apiGet<Project[]>(`/api/clients/${clientId}/projects`),
-            ]);
-            setClient(clientData);
-            setInvoices(invoiceData);
-            setProjects(projectData);
-        } catch (err) {
-            const message = err instanceof ApiError ? err.message : "Failed to load client.";
-            toast.error(message);
-            navigate("/clients");
-        } finally {
-            setLoading(false);
+            const result = await apiPost<{token: string}>("/api/clients/" + id + "/portal-token", {});
+            window.prompt("Copy the new client portal link", location.origin + "/portal/" + result.token);
+        } catch {
+            toast.error("Could not replace portal link.");
         }
     }
 
     async function handleDownloadPdf(invoiceId: number) {
         setDownloadingId(invoiceId);
         try {
-            const token = localStorage.getItem("accessToken");
-            const res = await fetch(`${API_BASE}/api/clients/invoices/${invoiceId}/pdf`, {
-                headers: { Authorization: token ? `Bearer ${token}` : "" },
-            });
-            if (!res.ok) throw new Error("Failed to generate PDF.");
-            const blob = await res.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `invoice-${invoiceId}.pdf`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.URL.revokeObjectURL(url);
-            toast.success(`Invoice #${invoiceId} downloaded.`);
-        } catch {
-            toast.error("Failed to download PDF.");
+            await downloadInvoicePdf(invoiceId);
         } finally {
             setDownloadingId(null);
         }
@@ -199,6 +193,7 @@ export default function ClientDetail() {
                                 {client.name.charAt(0).toUpperCase()}
                             </div>
                             <h2 className="text-2xl font-bold text-foreground">{client.name}</h2>
+                            <Button variant="outline" size="sm" onClick={replaceLink}>Replace portal link</Button>
                             <div className="mt-2 space-y-1">
                                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Mail className="h-4 w-4" /> {client.email}

@@ -147,3 +147,4 @@
     color: hsl(var(--muted-foreground));
   }
 }
+.fos-mark{display:inline-flex;align-items:center;gap:10px;letter-spacing:-.04em;font:650 19px/1 Geist,system-ui;letter-spacing:-.045em}

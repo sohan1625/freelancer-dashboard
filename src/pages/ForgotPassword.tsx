@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Zap, ArrowLeft, CheckCircle } from "lucide-react";
 import { validateEmail } from "@/lib/validation";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+import { API_BASE } from "@/lib/session";
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState("");

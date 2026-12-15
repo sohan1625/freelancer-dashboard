@@ -74,37 +74,21 @@ export function tk(dark: boolean) {
     const t = dark ? ds.dark : ds.light;
     return {
         t,
-        // Card class — premium layered look
-        card: dark
-            ? "bg-[#1a1a1f] border border-[rgba(255,255,255,0.06)] rounded-[12px] shadow-[0_0_15px_rgba(0,0,0,0.5)] transition-all duration-200"
-            : "bg-white border border-[rgba(0,0,0,0.08)] rounded-[12px] transition-all duration-200 shadow-sm",
-        cardHover: dark
-            ? "hover:bg-[#222228] hover:border-[rgba(255,255,255,0.12)]"
-            : "hover:shadow-md hover:border-[rgba(0,0,0,0.15)]",
-
-        // Text helpers
-        primary:   dark ? "text-white"       : "text-[#09090b]",
-        secondary: dark ? "text-[#e4e4e7]"   : "text-[#52525b]",
-        muted:     dark ? "text-[#a1a1aa]"   : "text-[#71717a]",
-        dim:       dark ? "text-[#71717a]"   : "text-[#a1a1aa]",
-
-        // Divider
-        divider: dark ? "border-[rgba(255,255,255,0.06)]" : "border-[rgba(0,0,0,0.06)]",
+        card: "surface",
+        cardHover: "surface-hover",
+        primary: "text-[var(--ink)]",
+        secondary: "text-[var(--ink)]",
+        muted: "text-[var(--sub)]",
+        dim: "text-[var(--sub)]",
+        divider: "border-[var(--line)]",
 
         // Chart
         barEmpty:   dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)",
         donutTrack: dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.07)",
         donutText:  dark ? "#a1a1aa" : "#52525b",
 
-        // Input
-        input: dark
-            ? "bg-[#151418] border border-[rgba(255,255,255,0.08)] text-white placeholder:text-[#5c5c67] rounded-[8px] px-3 py-2 text-[13px] outline-none focus:border-[rgba(208,138,103,0.65)] transition-colors"
-            : "bg-white border border-[rgba(0,0,0,0.1)] text-[#09090b] placeholder:text-[#a1a1aa] rounded-[8px] px-3 py-2 text-[13px] outline-none focus:border-[rgba(0,0,0,0.3)] transition-colors",
-
-        // Buttons
-        btnPrimary: dark
-            ? "bg-gradient-to-r from-[#7f4e3f] to-[#d08a67] text-white hover:brightness-105 active:brightness-95"
-            : "bg-[#09090b] text-white hover:bg-[#27272a] active:bg-[#3f3f46]",
+        input: "workspace-field px-3 py-2 text-[13px]",
+        btnPrimary: "workspace-primary",
         btnGhost: dark
             ? "bg-transparent border border-[rgba(255,255,255,0.12)] text-[#b2b2bc] hover:bg-[#222228] hover:text-white hover:border-[rgba(255,255,255,0.18)]"
             : "bg-transparent border border-[rgba(0,0,0,0.1)] text-[#52525b] hover:bg-[#f4f4f5] hover:text-[#09090b]",

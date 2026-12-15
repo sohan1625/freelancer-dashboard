@@ -58,7 +58,7 @@ type SafePayload = {
     value?: number;
     color?: string;
     dataKey?: string;
-    payload?: any;
+    payload?: Record<string, unknown>;
 };
 
 export const ChartTooltip = RechartsPrimitive.Tooltip;

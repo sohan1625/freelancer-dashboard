@@ -1,3 +1,6 @@
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -66,13 +69,20 @@ function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
 }
 
 export default function ProjectsPage() {
-  const ui = tk(true);
+  const ui = tk(useTheme().theme === "dark");
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | ProjectStatus>("all");
   const [search, setSearch] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const showCreate = params.get("new") === "1";
+  function setShowCreate(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set("new", "1");
+    else next.delete("new");
+    setParams(next, {replace: true});
+  }
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<NewProjectForm>({
     clientId: "",
@@ -185,46 +195,45 @@ export default function ProjectsPage() {
         </button>
       }
     >
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111] border border-[rgba(255,255,255,0.12)] rounded-xl p-5 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Create Project</h2>
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent className="fos-form w-[94vw] max-h-[92dvh] overflow-auto rounded-xl" aria-describedby={undefined}>
+            <DialogTitle>Create Project</DialogTitle>
 
+            {!loading && !clients.length && <Link className="fos-link" to="/clients?new=1">Add your first client to get started →</Link>}
             <div className="space-y-3">
-              <select value={form.clientId} onChange={(e) => setForm((prev) => ({ ...prev, clientId: e.target.value }))} className={ui.input}>
+              <label>Client<select value={form.clientId} onChange={(e) => setForm((prev) => ({ ...prev, clientId: e.target.value }))} className={ui.input + " w-full min-w-0"}>
                 <option value="">Select client</option>
                 {clients.map((c) => (
                   <option key={c.id} value={String(c.id)}>{c.name}</option>
                 ))}
-              </select>
+              </select></label>
 
-              <input placeholder="Project name" className={ui.input} value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
-              <input placeholder="Description" className={ui.input} value={form.description} onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))} />
-              <input type="number" placeholder="Budget" className={ui.input} value={form.budget} onChange={(e) => setForm((prev) => ({ ...prev, budget: e.target.value }))} />
+              <label>Project name<input placeholder="Project name" className={ui.input + " w-full min-w-0"} value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} /></label>
+              <label>Description<input placeholder="Description" className={ui.input + " w-full min-w-0"} value={form.description} onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))} /></label>
+              <label>Budget (₹)<input type="number" placeholder="Budget" className={ui.input + " w-full min-w-0"} value={form.budget} onChange={(e) => setForm((prev) => ({ ...prev, budget: e.target.value }))} /></label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <input type="date" className={ui.input} value={form.startDate} onChange={(e) => setForm((prev) => ({ ...prev, startDate: e.target.value }))} />
-                <input type="date" className={ui.input} value={form.dueDate} onChange={(e) => setForm((prev) => ({ ...prev, dueDate: e.target.value }))} />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label>Start date<input type="date" className={ui.input + " w-full min-w-0"} value={form.startDate} onChange={(e) => setForm((prev) => ({ ...prev, startDate: e.target.value }))} /></label>
+                <label>Due date<input type="date" className={ui.input + " w-full min-w-0"} value={form.dueDate} onChange={(e) => setForm((prev) => ({ ...prev, dueDate: e.target.value }))} /></label>
               </div>
             </div>
 
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button onClick={() => void handleCreateProject()} disabled={creating} className={ui.btnPrimary}>
+              <Button onClick={() => void handleCreateProject()} disabled={creating || !clients.length} className="fos-cta">
                 {creating ? "Creating..." : "Create Project"}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="fos-filter mb-4">
         <div className="flex gap-2">
           {(["all", "active", "completed", "paused", "draft"] as const).map((s) => (
             <button
               key={s}
               onClick={() => setFilter(s)}
-              className={`px-3 py-1 text-xs rounded-md transition-colors ${filter === s ? "bg-[#222] text-white" : ui.muted + " hover:text-white"}`}
+              className={`px-3 py-1 text-xs rounded-md transition-colors ${filter === s ? "bg-[#222] text-white" : ui.muted + " hover:text-foreground"}`}
             >
               {s.charAt(0).toUpperCase() + s.slice(1)}
             </button>
@@ -239,7 +248,7 @@ export default function ProjectsPage() {
       </div>
 
       <div className={`${ui.card} overflow-hidden`}>
-        <table className="w-full text-left border-collapse">
+        <table className="fos-table w-full text-left border-collapse">
           <thead>
             <tr className={`text-[11px] uppercase tracking-wider ${ui.muted} border-b ${ui.divider}`}>
               <th className="p-4 font-medium">Project</th>
@@ -259,12 +268,12 @@ export default function ProjectsPage() {
               <AnimatePresence>
                 {filtered.map((p) => (
                   <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`border-b ${ui.divider} last:border-0`}>
-                    <td className="p-4 text-sm text-white font-medium">{p.name}</td>
-                    <td className="p-4 text-sm text-gray-300">{p.client}</td>
-                    <td className="p-4 text-sm text-right text-white">{fmt(p.budget)}</td>
-                    <td className="p-4 text-sm text-gray-300">{p.startDate || "-"}</td>
-                    <td className="p-4 text-sm text-gray-300">{p.dueDate || "-"}</td>
-                    <td className="p-4 text-center"><ProjectStatusBadge status={p.status} /></td>
+                    <td data-label="Project" className="p-4 text-sm text-white font-medium">{p.name}</td>
+                    <td data-label="Client" className="p-4 text-sm text-gray-300">{p.client}</td>
+                    <td data-label="Budget" className="p-4 text-sm text-right text-white">{fmt(p.budget)}</td>
+                    <td data-label="Start" className="p-4 text-sm text-gray-300">{p.startDate || "-"}</td>
+                    <td data-label="Due" className="p-4 text-sm text-gray-300">{p.dueDate || "-"}</td>
+                    <td data-label="Status" className="p-4 text-center"><ProjectStatusBadge status={p.status} /></td>
                   </motion.tr>
                 ))}
               </AnimatePresence>
